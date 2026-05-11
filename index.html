@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Glass QR Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <style>
+      body {
+        font-family: "Inter", sans-serif;
+        background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%, #1e3c72);
+        background-size: 400% 400%;
+        animation: gradientBG 15s ease infinite;
+        min-height: 100vh;
+        color: white;
+        margin: 0;
+        overflow-x: hidden;
+      }
+
+      @keyframes gradientBG {
+        0% {
+          background-position: 0% 50%;
+        }
+        50% {
+          background-position: 100% 50%;
+        }
+        100% {
+          background-position: 0% 50%;
+        }
+      }
+
+      /* Ambient background shapes */
+      .ambient-shape {
+        position: fixed;
+        border-radius: 50%;
+        filter: blur(80px);
+        z-index: -1;
+        opacity: 0.6;
+      }
+      .shape-1 {
+        top: -100px;
+        left: -100px;
+        width: 400px;
+        height: 400px;
+        background: #ff007f;
+        animation: float1 20s infinite alternate;
+      }
+      .shape-2 {
+        bottom: -100px;
+        right: -100px;
+        width: 500px;
+        height: 500px;
+        background: #00f2fe;
+        animation: float2 25s infinite alternate;
+      }
+
+      @keyframes float1 {
+        0% {
+          transform: translate(0, 0) scale(1);
+        }
+        100% {
+          transform: translate(100px, 100px) scale(1.2);
+        }
+      }
+      @keyframes float2 {
+        0% {
+          transform: translate(0, 0) scale(1);
+        }
+        100% {
+          transform: translate(-100px, -100px) scale(1.1);
+        }
+      }
+
+      /* Glassmorphism primary utility */
+      .glass {
+        background: rgba(255, 255, 255, 0.1);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+      }
+
+      .glass-panel {
+        background: rgba(15, 23, 42, 0.6);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+      }
+
+      .glass-input {
+        background: rgba(0, 0, 0, 0.2);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        color: white;
+        transition: all 0.3s ease;
+      }
+      .glass-input:focus {
+        outline: none;
+        border-color: rgba(0, 242, 254, 0.5);
+        background: rgba(0, 0, 0, 0.4);
+        box-shadow: 0 0 15px rgba(0, 242, 254, 0.2);
+      }
+
+      .glass-btn {
+        background: linear-gradient(
+          135deg,
+          rgba(255, 255, 255, 0.1),
+          rgba(255, 255, 255, 0)
+        );
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        transition: all 0.3s ease;
+      }
+      .glass-btn:hover {
+        background: rgba(255, 255, 255, 0.2);
+        transform: translateY(-2px);
+        box-shadow: 0 10px 40px 0 rgba(0, 0, 0, 0.5);
+      }
+      .glass-btn:active {
+        transform: translateY(0);
+      }
+
+      /* Custom File Input Styling */
+      .file-upload-wrapper {
+        position: relative;
+        overflow: hidden;
+        display: inline-block;
+      }
+      .file-upload-wrapper input[type="file"] {
+        font-size: 100px;
+        position: absolute;
+        left: 0;
+        top: 0;
+        opacity: 0;
+        cursor: pointer;
+        height: 100%;
+      }
+
+      /* QR Item Animation */
+      .qr-item {
+        animation: fadeInScale 0.4s ease-out forwards;
+        opacity: 0;
+        transform: scale(0.9);
+      }
+      @keyframes fadeInScale {
+        to {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+
+      /* Custom Scrollbar */
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: rgba(0, 0, 0, 0.2);
+      }
+      ::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.3);
+        border-radius: 4px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: rgba(255, 255, 255, 0.5);
+      }
+
+      /* Ensure QR code image is styled correctly inside the container */
+      .qr-container img {
+        margin: 0 auto;
+        border-radius: 8px;
+        padding: 8px;
+        background: white;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      }
+
+      .loading-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.5);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        border-radius: inherit;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.3s;
+      }
+      .loading-overlay.active {
+        opacity: 1;
+        pointer-events: all;
+      }
+
+      .spinner {
+        border: 4px solid rgba(255, 255, 255, 0.1);
+        border-left-color: #00f2fe;
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        animation: spin 1s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+  </head>
+  <body class="antialiased relative min-h-screen flex flex-col">
+    <div class="ambient-shape shape-1"></div>
+    <div class="ambient-shape shape-2"></div>
+
+    <main class="flex-grow container mx-auto px-4 py-8 max-w-6xl flex flex-col">
+      <header class="text-center mb-10 mt-4">
+        <h1
+          class="text-5xl md:text-6xl font-bold mb-4 tracking-tight drop-shadow-lg"
+        >
+          <span
+            class="text-transparent bg-clip-text bg-gradient-to-r from-blue-300 to-cyan-300"
+            >Parallel</span
+          >
+          QR Gen
+        </h1>
+        <p
+          class="text-gray-300 text-lg md:text-xl max-w-2xl mx-auto font-light"
+        >
+          Instantly convert multiple files, texts, or URLs into QR codes
+          simultaneously.
+        </p>
+      </header>
+
+      <div class="glass-panel rounded-3xl p-6 md:p-8 mb-10 w-full relative">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <!-- Left Column: File Input -->
+          <div class="flex flex-col space-y-4">
+            <h2
+              class="text-2xl font-semibold text-white/90 border-b border-white/10 pb-2 flex items-center"
+            >
+              <i class="fa-solid fa-file-arrow-up mr-3 text-cyan-400"></i> From
+              Files
+            </h2>
+            <p class="text-sm text-gray-400">
+              Select multiple images, PDFs, or documents. They will be converted
+              to data URIs and encoded.
+            </p>
+
+            <div class="file-upload-wrapper w-full mt-2">
+              <button
+                class="glass-btn w-full py-6 rounded-2xl flex flex-col items-center justify-center border-dashed border-2 border-white/30 hover:border-cyan-400/50 transition-colors"
+              >
+                <i
+                  class="fa-solid fa-cloud-arrow-up text-4xl mb-3 text-cyan-300"
+                ></i>
+                <span class="text-lg font-medium">Click to Browse Files</span>
+                <span class="text-xs text-gray-400 mt-1"
+                  >Supports multiple selection</span
+                >
+              </button>
+              <input type="file" id="fileInput" multiple accept="*/*" />
+            </div>
+
+            <div
+              id="fileStats"
+              class="text-sm text-cyan-300 hidden font-medium flex justify-between items-center mt-2 p-3 glass rounded-lg"
+            >
+              <span id="fileCountDisplay">0 files selected</span>
+              <button
+                id="clearFilesBtn"
+                class="text-red-400 hover:text-red-300 text-xs px-2 py-1 rounded bg-red-900/30 transition-colors"
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Column: Text/URL Input -->
+          <div class="flex flex-col space-y-4">
+            <h2
+              class="text-2xl font-semibold text-white/90 border-b border-white/10 pb-2 flex items-center"
+            >
+              <i class="fa-solid fa-keyboard mr-3 text-pink-400"></i> From Text
+              / URLs
+            </h2>
+            <p class="text-sm text-gray-400">
+              Enter multiple URLs or text snippets, separated by a new line.
+            </p>
+
+            <textarea
+              id="textInput"
+              rows="4"
+              class="glass-input w-full p-4 rounded-2xl resize-y text-base font-mono mt-2"
+              placeholder="https://example.com&#10;Hello World&#10;Another text entry..."
+            ></textarea>
+          </div>
+        </div>
+
+        <div
+          class="mt-8 pt-6 border-t border-white/10 flex flex-col md:flex-row justify-between items-center gap-4"
+        >
+          <div
+            class="flex items-center gap-4 w-full md:w-auto bg-black/20 p-3 rounded-xl border border-white/5"
+          >
+            <div class="flex flex-col">
+              <label class="text-xs text-gray-400 mb-1 uppercase tracking-wider"
+                >Color</label
+              >
+              <input
+                type="color"
+                id="qrColor"
+                value="#000000"
+                class="w-8 h-8 rounded cursor-pointer bg-transparent border-0 p-0"
+              />
+            </div>
+            <div class="w-px h-8 bg-white/20"></div>
+            <div class="flex flex-col">
+              <label class="text-xs text-gray-400 mb-1 uppercase tracking-wider"
+                >Background</label
+              >
+              <input
+                type="color"
+                id="qrBgColor"
+                value="#ffffff"
+                class="w-8 h-8 rounded cursor-pointer bg-transparent border-0 p-0"
+              />
+            </div>
+          </div>
+
+          <button
+            id="generateBtn"
+            class="glass-btn px-8 py-4 rounded-xl text-lg font-bold text-white shadow-lg w-full md:w-auto flex items-center justify-center gap-3 relative overflow-hidden group"
+          >
+            <div
+              class="absolute inset-0 bg-gradient-to-r from-cyan-500 to-blue-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300 -z-10"
+            ></div>
+            <i class="fa-solid fa-bolt text-yellow-300"></i>
+            Generate Simultaneously
+          </button>
+        </div>
+
+        <div id="mainLoadingOverlay" class="loading-overlay rounded-3xl">
+          <div class="flex flex-col items-center">
+            <div class="spinner mb-4"></div>
+            <p class="font-medium text-cyan-300">Processing in parallel...</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="resultsSection" class="hidden flex-col flex-grow">
+        <div class="flex justify-between items-end mb-6">
+          <div>
+            <h2 class="text-3xl font-bold flex items-center">
+              <i class="fa-solid fa-qrcode mr-3 text-cyan-400"></i> Generated
+              Codes
+            </h2>
+            <p id="resultCount" class="text-gray-400 mt-1">0 codes generated</p>
+          </div>
+          <button
+            id="downloadAllBtn"
+            class="glass-btn px-5 py-2 rounded-lg text-sm font-medium flex items-center gap-2 hover:bg-white/10"
+          >
+            <i class="fa-solid fa-download"></i> Download All (ZIP)
+          </button>
+        </div>
+
+        <!-- Grid for QR Codes -->
+        <div
+          id="qrGrid"
+          class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 pb-12"
+        >
+          <!-- QR Items will be injected here -->
+        </div>
+      </div>
+    </main>
+
+    <!-- JSZip for downloading all -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        // DOM Elements
+        const fileInput = document.getElementById("fileInput");
+        const fileStats = document.getElementById("fileStats");
+        const fileCountDisplay = document.getElementById("fileCountDisplay");
+        const clearFilesBtn = document.getElementById("clearFilesBtn");
+        const textInput = document.getElementById("textInput");
+        const generateBtn = document.getElementById("generateBtn");
+        const resultsSection = document.getElementById("resultsSection");
+        const qrGrid = document.getElementById("qrGrid");
+        const resultCount = document.getElementById("resultCount");
+        const downloadAllBtn = document.getElementById("downloadAllBtn");
+        const qrColorInput = document.getElementById("qrColor");
+        const qrBgColorInput = document.getElementById("qrBgColor");
+        const mainLoadingOverlay =
+          document.getElementById("mainLoadingOverlay");
+
+        let selectedFiles = [];
+        let generatedCodesData = []; // Store { filename, dataUrl } for batch download
+
+        fileInput.addEventListener("change", (e) => {
+          const files = Array.from(e.target.files);
+          if (files.length > 0) {
+            selectedFiles = [...selectedFiles, ...files];
+            updateFileStats();
+          }
+        });
+
+        clearFilesBtn.addEventListener("click", (e) => {
+          e.preventDefault();
+          selectedFiles = [];
+          fileInput.value = "";
+          updateFileStats();
+        });
+
+        function updateFileStats() {
+          if (selectedFiles.length > 0) {
+            fileStats.classList.remove("hidden");
+            fileCountDisplay.innerHTML = `<i class="fa-solid fa-file-lines mr-2"></i> ${selectedFiles.length} file(s) ready`;
+          } else {
+            fileStats.classList.add("hidden");
+          }
+        }
+
+        generateBtn.addEventListener("click", async () => {
+          const textLines = textInput.value
+            .split("\n")
+            .map((line) => line.trim())
+            .filter((line) => line.length > 0);
+
+          if (selectedFiles.length === 0 && textLines.length === 0) {
+            showNotification(
+              "Please select files or enter text/URLs.",
+              "error",
+            );
+            return;
+          }
+
+          // Show loading
+          mainLoadingOverlay.classList.add("active");
+          generateBtn.disabled = true;
+
+          // Clear previous results
+          qrGrid.innerHTML = "";
+          generatedCodesData = [];
+          resultsSection.classList.remove("hidden");
+
+          const fgColor = qrColorInput.value;
+          const bgColor = qrBgColorInput.value;
+
+          try {
+            // Create an array of Promises representing generation tasks
+            const tasks = [];
+
+            // 1. Queue File processing tasks
+            // Files need to be converted to Data URLs first (Base64), then to QR
+            for (let i = 0; i < selectedFiles.length; i++) {
+              const file = selectedFiles[i];
+              tasks.push(processFileToQR(file, i, fgColor, bgColor));
+            }
+
+            // 2. Queue Text processing tasks
+            for (let i = 0; i < textLines.length; i++) {
+              const text = textLines[i];
+              const id = `text-${i}`;
+              tasks.push(processTextToQR(text, id, fgColor, bgColor));
+            }
+
+            // Execute all tasks in parallel using Promise.all
+            // This is the core "simultaneous" generation feature requested.
+            const results = await Promise.all(tasks);
+
+            // Filter out any failed tasks and update UI
+            const successfulResults = results.filter((res) => res !== null);
+            resultCount.textContent = `${successfulResults.length} codes generated`;
+
+            showNotification(
+              `Successfully generated ${successfulResults.length} QR codes!`,
+              "success",
+            );
+          } catch (error) {
+            console.error("Generation Error:", error);
+            showNotification("An error occurred during generation.", "error");
+          } finally {
+            mainLoadingOverlay.classList.remove("active");
+            generateBtn.disabled = false;
+          }
+        });
+
+        // Helper to read file as Data URL wrapped in a Promise
+        function readFileAsDataURL(file) {
+          return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = (e) => resolve(e.target.result);
+            reader.onerror = (e) => reject(new Error("File reading failed"));
+            // For very large files, QR codes have a limit (~3KB).
+            // We will attempt to encode it anyway, but qrcode.js might fail if too large.
+            reader.readAsDataURL(file);
+          });
+        }
+
+        // Task: Process a single file
+        async function processFileToQR(file, index, fgColor, bgColor) {
+          const domId = `qr-file-${index}`;
+          const title = file.name;
+          const shortTitle =
+            title.length > 20 ? title.substring(0, 17) + "..." : title;
+
+          // Pre-create UI shell for immediate visual feedback
+          const container = createQRCardShell(domId, shortTitle, "File");
+          qrGrid.appendChild(container);
+
+          try {
+            const dataUrl = await readFileAsDataURL(file);
+
+            // Check size limit roughly (QR version 40 can hold ~2.9KB of binary)
+            // If the base64 string is massive, it will likely fail.
+            if (dataUrl.length > 4000) {
+              throw new Error("File too large for standard QR.");
+            }
+
+            return await generateQRCodeInDOM(
+              dataUrl,
+              domId,
+              title,
+              "file",
+              fgColor,
+              bgColor,
+            );
+          } catch (err) {
+            handleQRError(domId, err.message);
+            return null;
+          }
+        }
+
+        // Task: Process a text string
+        async function processTextToQR(text, index, fgColor, bgColor) {
+          const domId = `qr-text-${index}`;
+          const shortTitle =
+            text.length > 20 ? text.substring(0, 17) + "..." : text;
+
+          const container = createQRCardShell(domId, shortTitle, "Text/URL");
+          qrGrid.appendChild(container);
+
+          try {
+            if (text.length > 2000) {
+              throw new Error("Text too long.");
+            }
+            return await generateQRCodeInDOM(
+              text,
+              domId,
+              text,
+              "text",
+              fgColor,
+              bgColor,
+            );
+          } catch (err) {
+            handleQRError(domId, err.message);
+            return null;
+          }
+        }
+
+        // Creates the glassmorphism card skeleton before generation finishes
+        function createQRCardShell(id, title, type) {
+          const div = document.createElement("div");
+          div.className =
+            "glass rounded-2xl p-4 flex flex-col items-center qr-item relative border border-white/10 hover:border-cyan-400/30 transition-colors shadow-lg";
+          div.id = `card-${id}`;
+
+          div.innerHTML = `
+                    <div class="w-full flex justify-between items-center mb-3">
+                        <span class="text-xs font-semibold px-2 py-1 bg-black/30 rounded text-cyan-300 uppercase tracking-wider">${type}</span>
+                    </div>
+                    <div id="container-${id}" class="qr-container bg-white rounded-xl p-2 w-full aspect-square flex items-center justify-center relative shadow-inner">
+                         <div class="spinner border-cyan-400 w-8 h-8"></div>
+                    </div>
+                    <p class="mt-4 text-sm font-medium text-center truncate w-full px-2" title="${title}">${title}</p>
+                    <div id="actions-${id}" class="w-full mt-4 flex gap-2 hidden">
+                        <button class="dl-btn flex-1 glass-btn py-2 rounded-lg text-xs font-semibold hover:bg-white/20 transition flex justify-center items-center gap-1" data-id="${id}">
+                            <i class="fa-solid fa-download"></i> Save
+                        </button>
+                    </div>
+                `;
+          return div;
+        }
+
+        // Handles the actual qrcode.js execution and UI updates wrapped in a Promise
+        function generateQRCodeInDOM(
+          data,
+          id,
+          fullTitle,
+          type,
+          fgColor,
+          bgColor,
+        ) {
+          return new Promise((resolve, reject) => {
+            // Small timeout to allow UI thread to paint the skeletons
+            setTimeout(() => {
+              try {
+                const container = document.getElementById(`container-${id}`);
+                container.innerHTML = ""; // Clear spinner
+
+                // Generate QR
+                new QRCode(container, {
+                  text: data,
+                  width: 256,
+                  height: 256,
+                  colorDark: fgColor,
+                  colorLight: bgColor,
+                  correctLevel: QRCode.CorrectLevel.L, // Low error correction to allow more data
+                });
+
+                // qrcode.js generates a canvas or img. We need the image src for download.
+                // Sometimes it takes a split second to render to img tag.
+                setTimeout(() => {
+                  const img = container.querySelector("img");
+                  const canvas = container.querySelector("canvas");
+                  let src = "";
+
+                  if (img && img.src) {
+                    src = img.src;
+                  } else if (canvas) {
+                    src = canvas.toDataURL("image/png");
+                  }
+
+                  if (src) {
+                    // Show actions
+                    document
+                      .getElementById(`actions-${id}`)
+                      .classList.remove("hidden");
+
+                    // Setup single download button
+                    const dlBtn = document.querySelector(
+                      `.dl-btn[data-id="${id}"]`,
+                    );
+                    dlBtn.addEventListener("click", () =>
+                      downloadSingle(
+                        src,
+                        generateSafeFilename(fullTitle, type),
+                      ),
+                    );
+
+                    // Store for batch download
+                    generatedCodesData.push({
+                      filename: generateSafeFilename(fullTitle, type) + ".png",
+                      dataUrl: src,
+                    });
+
+                    resolve(id);
+                  } else {
+                    reject(new Error("Failed to extract image data"));
+                  }
+                }, 50);
+              } catch (err) {
+                reject(err);
+              }
+            }, 10); // Non-blocking delay
+          });
+        }
+
+        function handleQRError(id, msg) {
+          const container = document.getElementById(`container-${id}`);
+          container.innerHTML = `
+                    <div class="flex flex-col items-center text-red-400 p-2 text-center">
+                        <i class="fa-solid fa-triangle-exclamation text-2xl mb-2"></i>
+                        <span class="text-xs font-semibold">${msg}</span>
+                    </div>
+                `;
+          const card = document.getElementById(`card-${id}`);
+          card.classList.add("border-red-500/50", "bg-red-900/10");
+        }
+
+        function generateSafeFilename(title, type) {
+          let name = title.replace(/[^a-z0-9]/gi, "_").toLowerCase();
+          if (name.length > 20) name = name.substring(0, 20);
+          return `qr_${type}_${name}`;
+        }
+
+        function downloadSingle(dataUrl, filename) {
+          const link = document.createElement("a");
+          link.href = dataUrl;
+          link.download = filename + ".png";
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        }
+
+        // Batch download using JSZip
+        downloadAllBtn.addEventListener("click", () => {
+          if (generatedCodesData.length === 0) return;
+
+          downloadAllBtn.disabled = true;
+          downloadAllBtn.innerHTML =
+            '<i class="fa-solid fa-spinner fa-spin"></i> Zipping...';
+
+          const zip = new JSZip();
+          const folder = zip.folder("QR_Codes");
+
+          generatedCodesData.forEach((item, index) => {
+            // Extract base64 data safely
+            const base64Data = item.dataUrl.split(",")[1];
+            // Ensure unique filenames if duplicates exist
+            const name = `${index + 1}_${item.filename}`;
+            folder.file(name, base64Data, { base64: true });
+          });
+
+          zip.generateAsync({ type: "blob" }).then(function (content) {
+            saveAs(content, "Glass_QR_Codes.zip");
+            downloadAllBtn.disabled = false;
+            downloadAllBtn.innerHTML =
+              '<i class="fa-solid fa-download"></i> Download All (ZIP)';
+          });
+        });
+
+        // Simple custom notification system
+        function showNotification(message, type = "success") {
+          const notif = document.createElement("div");
+          const bgColor =
+            type === "success" ? "bg-green-500/80" : "bg-red-500/80";
+          const icon =
+            type === "success" ? "fa-circle-check" : "fa-circle-exclamation";
+
+          notif.className = `fixed bottom-6 right-6 ${bgColor} backdrop-blur-md text-white px-6 py-4 rounded-xl shadow-2xl flex items-center gap-3 z-50 transform translate-y-20 opacity-0 transition-all duration-300 border border-white/20`;
+          notif.innerHTML = `
+                    <i class="fa-solid ${icon} text-xl"></i>
+                    <span class="font-medium">${message}</span>
+                `;
+
+          document.body.appendChild(notif);
+
+          // Animate in
+          setTimeout(() => {
+            notif.classList.remove("translate-y-20", "opacity-0");
+          }, 10);
+
+          // Remove after 3 seconds
+          setTimeout(() => {
+            notif.classList.add("translate-y-20", "opacity-0");
+            setTimeout(() => notif.remove(), 300);
+          }, 3000);
+        }
+      });
+    </script>
+  </body>
+</html>
